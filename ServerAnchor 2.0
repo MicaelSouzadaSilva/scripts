@@ -1,0 +1,376 @@
+-- =========================================================
+-- Conectar por JobId — Toggle HOME / END (compatível mobile)
+-- HOME = Ativa (mostra a GUI)
+-- END  = Desativa (esconde e destrói a GUI)
+-- Bônus mobile: botão flutuante ☰ para ligar/desligar
+-- =========================================================
+
+-- Aguarda o jogo carregar completamente
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+
+local Players           = game:GetService("Players")
+local UserInputService  = game:GetService("UserInputService")
+local TeleportService   = game:GetService("TeleportService")
+local RunService        = game:GetService("RunService")
+
+local Player     = Players.LocalPlayer
+local PlayerGui  = Player:WaitForChild("PlayerGui")
+
+-- =========================================================
+-- Variáveis de controle (toggle)
+-- =========================================================
+local guiAtiva      = false
+local ScreenGui     = nil
+local BotaoMobile   = nil
+
+-- =========================================================
+-- Remove GUIs antigas (evita duplicatas ao re-executar)
+-- =========================================================
+pcall(function()
+    local antiga = PlayerGui:FindFirstChild("PlaceIDGUI")
+    if antiga then antiga:Destroy() end
+end)
+pcall(function()
+    local antigo = PlayerGui:FindFirstChild("PlaceIDToggleBtn")
+    if antigo then antigo:Destroy() end
+end)
+
+-- =========================================================
+-- Função para criar a GUI principal
+-- =========================================================
+local function criarGUI()
+    if ScreenGui and ScreenGui.Parent then
+        return ScreenGui
+    end
+
+    -- GUI Principal
+    ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "PlaceIDGUI"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.IgnoreGuiInset = true
+    ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+    -- Proteção contra detecção (se o executor suportar)
+    local protegido = false
+    if syn and syn.protect_gui then
+        pcall(function() syn.protect_gui(ScreenGui) end)
+        protegido = true
+    end
+    if gethui then
+        pcall(function() ScreenGui.Parent = gethui() end)
+        protegido = true
+    end
+    if not protegido then
+        ScreenGui.Parent = PlayerGui
+    end
+
+    -- =====================================================
+    -- Frame principal
+    -- =====================================================
+    local Frame = Instance.new("Frame")
+    Frame.Name = "MainFrame"
+    Frame.Size = UDim2.new(0, 320, 0, 220)
+    Frame.Position = UDim2.new(0.5, -160, 0.5, -110)
+    Frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    Frame.BorderSizePixel = 0
+    Frame.Active = true
+    Frame.Parent = ScreenGui
+
+    local FrameCorner = Instance.new("UICorner")
+    FrameCorner.CornerRadius = UDim.new(0, 18)
+    FrameCorner.Parent = Frame
+
+    -- =====================================================
+    -- Título
+    -- =====================================================
+    local Titulo = Instance.new("TextLabel")
+    Titulo.Size = UDim2.new(1, -40, 0, 30)
+    Titulo.Position = UDim2.new(0, 10, 0, 5)
+    Titulo.BackgroundTransparency = 1
+    Titulo.Text = "🎯 Conectar por JobId"
+    Titulo.TextColor3 = Color3.new(1, 1, 1)
+    Titulo.TextScaled = true
+    Titulo.Font = Enum.Font.GothamBold
+    Titulo.Parent = Frame
+
+    -- Botão Fechar (X)
+    local FecharBtn = Instance.new("TextButton")
+    FecharBtn.Size = UDim2.new(0, 26, 0, 26)
+    FecharBtn.Position = UDim2.new(1, -32, 0, 6)
+    FecharBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+    FecharBtn.BorderSizePixel = 0
+    FecharBtn.Text = "✕"
+    FecharBtn.TextColor3 = Color3.new(1, 1, 1)
+    FecharBtn.TextScaled = true
+    FecharBtn.Font = Enum.Font.GothamBold
+    FecharBtn.Parent = Frame
+    local FecharCorner = Instance.new("UICorner")
+    FecharCorner.CornerRadius = UDim.new(0, 8)
+    FecharCorner.Parent = FecharBtn
+
+    -- =====================================================
+    -- Caixa de texto (JobId)
+    -- =====================================================
+    local CaixaTexto = Instance.new("TextBox")
+    CaixaTexto.Size = UDim2.new(1, -20, 0, 35)
+    CaixaTexto.Position = UDim2.new(0, 10, 0, 40)
+    CaixaTexto.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    CaixaTexto.BorderSizePixel = 0
+    CaixaTexto.TextColor3 = Color3.new(1, 1, 1)
+    CaixaTexto.TextScaled = true
+    CaixaTexto.Font = Enum.Font.Gotham
+    CaixaTexto.PlaceholderText = "Cole o JobId do servidor..."
+    CaixaTexto.Text = ""
+    CaixaTexto.ClearTextOnFocus = false
+    CaixaTexto.Parent = Frame
+    local TextBoxCorner = Instance.new("UICorner")
+    TextBoxCorner.CornerRadius = UDim.new(0, 10)
+    TextBoxCorner.Parent = CaixaTexto
+
+    -- =====================================================
+    -- Botão Conectar
+    -- =====================================================
+    local BotaoConectar = Instance.new("TextButton")
+    BotaoConectar.Size = UDim2.new(1, -20, 0, 40)
+    BotaoConectar.Position = UDim2.new(0, 10, 0, 85)
+    BotaoConectar.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+    BotaoConectar.BorderSizePixel = 0
+    BotaoConectar.TextColor3 = Color3.new(1, 1, 1)
+    BotaoConectar.TextScaled = true
+    BotaoConectar.Font = Enum.Font.GothamBold
+    BotaoConectar.Text = "🚀 Conectar ao Servidor"
+    BotaoConectar.Parent = Frame
+    local BotaoCorner = Instance.new("UICorner")
+    BotaoCorner.CornerRadius = UDim.new(0, 14)
+    BotaoCorner.Parent = BotaoConectar
+
+    -- =====================================================
+    -- Botão Copiar JobId Atual
+    -- =====================================================
+    local BotaoCopiar = Instance.new("TextButton")
+    BotaoCopiar.Size = UDim2.new(1, -20, 0, 35)
+    BotaoCopiar.Position = UDim2.new(0, 10, 0, 135)
+    BotaoCopiar.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    BotaoCopiar.BorderSizePixel = 0
+    BotaoCopiar.TextColor3 = Color3.new(1, 1, 1)
+    BotaoCopiar.TextScaled = true
+    BotaoCopiar.Font = Enum.Font.GothamBold
+    BotaoCopiar.Text = "📋 Copiar JobId Atual"
+    BotaoCopiar.Parent = Frame
+    local CopiarCorner = Instance.new("UICorner")
+    CopiarCorner.CornerRadius = UDim.new(0, 14)
+    CopiarCorner.Parent = BotaoCopiar
+
+    -- =====================================================
+    -- Status
+    -- =====================================================
+    local Status = Instance.new("TextLabel")
+    Status.Size = UDim2.new(1, -20, 0, 20)
+    Status.Position = UDim2.new(0, 10, 0, 178)
+    Status.BackgroundTransparency = 1
+    Status.Text = "Pronto!"
+    Status.TextColor3 = Color3.fromRGB(150, 255, 150)
+    Status.TextScaled = true
+    Status.Font = Enum.Font.Gotham
+    Status.Parent = Frame
+
+    -- =====================================================
+    -- Lógica: Conectar por JobId
+    -- =====================================================
+    local function ConectarServidor(jobId)
+        if jobId == nil or jobId == "" then
+            Status.Text = "❌ Cole um JobId válido!"
+            Status.TextColor3 = Color3.fromRGB(255, 100, 100)
+            return
+        end
+
+        jobId = string.gsub(jobId, "%s+", "")
+
+        Status.Text = "🔄 Entrando: " .. string.sub(jobId, 1, 8) .. "..."
+        Status.TextColor3 = Color3.fromRGB(255, 255, 100)
+
+        local success, errorMsg = pcall(function()
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, jobId, Player)
+        end)
+
+        if success then
+            Status.Text = "✅ Conectando: " .. jobId
+            Status.TextColor3 = Color3.fromRGB(150, 255, 150)
+        else
+            Status.Text = "❌ Falha: " .. tostring(errorMsg)
+            Status.TextColor3 = Color3.fromRGB(255, 100, 100)
+            warn("Erro ao conectar: " .. tostring(errorMsg))
+        end
+    end
+
+    -- Eventos dos botões
+    BotaoConectar.MouseButton1Click:Connect(function()
+        ConectarServidor(CaixaTexto.Text)
+    end)
+
+    BotaoCopiar.MouseButton1Click:Connect(function()
+        if setclipboard then
+            pcall(function() setclipboard(game.JobId) end)
+            BotaoCopiar.Text = "✅ Copiado!"
+            Status.Text = "📋 JobId copiado: " .. game.JobId
+            Status.TextColor3 = Color3.fromRGB(150, 255, 150)
+            task.wait(1.5)
+            BotaoCopiar.Text = "📋 Copiar JobId Atual"
+        else
+            BotaoCopiar.Text = "❌ Sem suporte"
+            Status.Text = "❌ Executor não suporta clipboard"
+            Status.TextColor3 = Color3.fromRGB(255, 100, 100)
+            task.wait(1.5)
+            BotaoCopiar.Text = "📋 Copiar JobId Atual"
+        end
+    end)
+
+    -- Enter para conectar
+    CaixaTexto.FocusLost:Connect(function(enterPressed)
+        if enterPressed then
+            ConectarServidor(CaixaTexto.Text)
+        end
+    end)
+
+    -- =====================================================
+    -- Sistema de arrastar (mouse + touch/mobile)
+    -- =====================================================
+    local dragging, dragInput, dragStart, startPos
+    Frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = Frame.Position
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    Frame.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            Frame.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+
+    -- =====================================================
+    -- Botão Fechar (X) = mesmo efeito da tecla END
+    -- =====================================================
+    FecharBtn.MouseButton1Click:Connect(function()
+        if _G.DesativarGUI then _G.DesativarGUI() end
+    end)
+
+    return ScreenGui
+end
+
+-- =========================================================
+-- Função ATIVAR (HOME): cria GUI + botão flutuante
+-- =========================================================
+local function AtivarGUI()
+    if guiAtiva then return end
+    guiAtiva = true
+
+    -- Cria a GUI principal
+    criarGUI()
+
+    -- Cria botão flutuante ☰ (pra reativar em mobile)
+    if not BotaoMobile or not BotaoMobile.Parent then
+        BotaoMobile = Instance.new("TextButton")
+        BotaoMobile.Name = "PlaceIDToggleBtn"
+        BotaoMobile.Size = UDim2.new(0, 45, 0, 45)
+        BotaoMobile.Position = UDim2.new(0, 15, 0.5, -22)
+        BotaoMobile.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+        BotaoMobile.BorderSizePixel = 0
+        BotaoMobile.Text = "☰"
+        BotaoMobile.TextColor3 = Color3.new(1, 1, 1)
+        BotaoMobile.TextScaled = true
+        BotaoMobile.Font = Enum.Font.GothamBold
+        BotaoMobile.Active = true
+        BotaoMobile.Draggable = true
+
+        -- Proteção / parent
+        local protegido = false
+        if syn and syn.protect_gui then
+            pcall(function() syn.protect_gui(BotaoMobile) end)
+            protegido = true
+        end
+        if gethui then
+            pcall(function() BotaoMobile.Parent = gethui() end)
+            protegido = true
+        end
+        if not protegido then
+            BotaoMobile.Parent = PlayerGui
+        end
+
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, 22)
+        c.Parent = BotaoMobile
+
+        -- Clique no botão flutuante = esconder GUI (mantém botão)
+        BotaoMobile.MouseButton1Click:Connect(function()
+            if ScreenGui then
+                ScreenGui.Enabled = not ScreenGui.Enabled
+            end
+        end)
+    end
+end
+
+-- =========================================================
+-- Função DESATIVAR (END): destrói GUI + botão flutuante
+-- =========================================================
+local function DesativarGUI()
+    guiAtiva = false
+
+    if ScreenGui then
+        pcall(function() ScreenGui:Destroy() end)
+        ScreenGui = nil
+    end
+    if BotaoMobile then
+        pcall(function() BotaoMobile:Destroy() end)
+        BotaoMobile = nil
+    end
+end
+
+-- Expõe pra ser chamada pelo botão X
+_G.DesativarGUI = DesativarGUI
+
+-- =========================================================
+-- Listener de teclas: HOME ativa / END desativa
+-- (funciona também em mobile com teclado bluetooth, mas
+--  o principal uso será via botão ☰ no celular)
+-- =========================================================
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+
+    if input.KeyCode == Enum.KeyCode.Home then
+        AtivarGUI()
+    elseif input.KeyCode == Enum.KeyCode.End then
+        DesativarGUI()
+    end
+end)
+
+-- =========================================================
+-- Ativa automaticamente ao executar o script
+-- =========================================================
+AtivarGUI()
+
+print("[JobId GUI] Script carregado. HOME = ativar | END = desativar")
